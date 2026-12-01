@@ -21,6 +21,7 @@ import {
   hasFundLevelAum,
   isEtnName,
   parseNasdaqList,
+  parseNasdaqTraded,
   passesAum,
   passesLiquidity,
   syncUs,
@@ -120,12 +121,37 @@ describe("fetchNasdaqList", () => {
     expect(n).toBe(2);
 
     n = 0;
-    await expect(fetchNasdaqList(async () => (n++, new Response("", { status: 403 })), retry)).rejects.toMatchObject({ status: 403 });
-    expect(n).toBe(1);
+    await expect(fetchNasdaqList(async (u) => (String(u).includes("api.nasdaq.com") && n++, new Response("", { status: 403 })), retry)).rejects.toMatchObject({ status: 403 });
+    expect(n).toBe(1); // 스크리너는 403 에서 재시도하지 않는다(대체 출처도 막히면 처음 오류를 던진다)
   });
 
   it("행이 너무 적은 응답(잘림·형식 변경)은 오류", async () => {
     await expect(fetchNasdaqList(async () => Response.json(payload(50)), retry)).rejects.toThrow(/형식이 예상과 다릅니다/);
+  });
+
+  /** 4글자 티커 n 개(절반은 ETF=Y)를 가진 종목 디렉터리 텍스트 */
+  const traded = (n: number) => {
+    const sym = (i: number) => String.fromCharCode(65 + (i % 26), 65 + (Math.floor(i / 26) % 26), 65 + (Math.floor(i / 676) % 26), 65);
+    const lines = ["Nasdaq Traded|Symbol|Security Name|Listing Exchange|Market Category|ETF|Round Lot Size|Test Issue|Financial Status|CQS Symbol|NASDAQ Symbol|NextShares"];
+    for (let i = 0; i < n; i++) lines.push(`Y|${sym(i)}|Fund ${i}|P| |${i % 2 === 0 ? "Y" : "N"}|100|N||${sym(i)}|${sym(i)}|N`);
+    lines.push("Y|TEST|Test ETF|Z| |Y|100|Y||TEST|TEST|N", "File Creation Time: 1201202603:03|||||");
+    return lines.join("\n");
+  };
+
+  it("스크리너가 빈 응답이면 공식 종목 디렉터리로 대체한다(ETF=Y, 테스트 종목 제외)", async () => {
+    const urls: string[] = [];
+    const r = await fetchNasdaqList(async (u) => {
+      urls.push(String(u));
+      return String(u).includes("api.nasdaq.com") ? Response.json({ data: { dataAsOf: null, data: { rows: null } } }) : new Response(traded(2400));
+    }, retry);
+    expect(r.rows).toHaveLength(1200);
+    expect(r.rows.some((x) => x.symbol === "TEST")).toBe(false);
+    expect(r.dataAsOf).toBe("12/1/2026");
+    expect(urls.some((u) => u.includes("nasdaqtrader.com"))).toBe(true);
+  });
+
+  it("디렉터리 열 이름이 바뀌면 오류", () => {
+    expect(() => parseNasdaqTraded("A|B\n1|2", 1)).toThrow(/열 이름/);
   });
 });
 
