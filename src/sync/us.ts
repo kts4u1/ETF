@@ -59,6 +59,11 @@ export interface NasdaqList {
 }
 
 export const NASDAQ_LIST_URL = "https://api.nasdaq.com/api/screener/etf?download=true";
+/**
+ * 대체 출처: 나스닥 트레이더가 매일 공개하는 공식 종목 디렉터리(파이프 구분 텍스트). ETF 열이 Y 인 행이 ETF 다.
+ * 위 스크리너 API 는 2026-11 하순부터 행 없이 응답(rows: null)해 자동 갱신이 막혔다. 같은 항목(티커·이름)만 쓰므로 그대로 바꿔 쓸 수 있다.
+ */
+export const NASDAQ_TRADED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqtraded.txt";
 /** 실제 목록은 5천 행 안팎이다. 이보다 적으면 응답이 잘렸거나 형식이 바뀐 것이다 */
 export const NASDAQ_MIN_ROWS = 1000;
 const TICKER = /^[A-Z]{1,5}$/;
@@ -107,7 +112,55 @@ export function parseNasdaqList(json: unknown, minRows = NASDAQ_MIN_ROWS): Nasda
   return out;
 }
 
+/** 종목 디렉터리 텍스트를 스크리너 응답과 같은 모양으로 바꿔 parseNasdaqList 의 검증(ETN 제외·티커 형식·최소 행 수)을 그대로 쓴다 */
+export function parseNasdaqTraded(text: string, minRows = NASDAQ_MIN_ROWS): NasdaqList {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+  const head = (lines[0] ?? "").split("|");
+  const col = (name: string) => head.indexOf(name);
+  const [iSym, iName, iEtf, iTest] = [col("Symbol"), col("Security Name"), col("ETF"), col("Test Issue")];
+  if (iSym < 0 || iName < 0 || iEtf < 0) throw new Error("나스닥 종목 디렉터리의 열 이름이 예상과 다릅니다. 형식이 바뀌었을 수 있습니다.");
+  const rows: { symbol: string; companyName: string }[] = [];
+  let asOf: string | null = null;
+  for (const line of lines.slice(1)) {
+    const m = /^File Creation Time:\s*(\d{2})(\d{2})(\d{4})/.exec(line);
+    if (m) {
+      asOf = `${Number(m[1])}/${Number(m[2])}/${m[3]}`;
+      continue;
+    }
+    const f = line.split("|");
+    if (f[iEtf] !== "Y" || (iTest >= 0 && f[iTest] === "Y")) continue;
+    rows.push({ symbol: (f[iSym] ?? "").trim(), companyName: (f[iName] ?? "").trim() });
+  }
+  return parseNasdaqList({ data: { dataAsOf: asOf, data: { rows } } }, minRows);
+}
+
+/** 스크리너 API 를 먼저 쓰고, 실패하면(막힘·형식 변경·빈 응답) 공식 종목 디렉터리로 받는다. 둘 다 실패하면 처음 오류를 던진다 */
 export async function fetchNasdaqList(fetchFn: FetchLike = (u, i) => fetch(u, i), retry: { attempts?: number; baseMs?: number } = {}): Promise<NasdaqList> {
+  try {
+    return await fetchNasdaqScreener(fetchFn, retry);
+  } catch (first) {
+    console.warn(`나스닥 스크리너 API 실패(${(first as Error).message}) → 공식 종목 디렉터리로 대체합니다.`);
+    try {
+      const text = await withRetry(
+        async () => {
+          const res = await fetchFn(NASDAQ_TRADED_URL, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
+          if (!res.ok) {
+            await res.body?.cancel().catch(() => {});
+            throw new HttpError(res.status, NASDAQ_TRADED_URL);
+          }
+          return await res.text();
+        },
+        retry.attempts ?? 4,
+        retry.baseMs ?? 800,
+      );
+      return parseNasdaqTraded(text);
+    } catch {
+      throw first;
+    }
+  }
+}
+
+async function fetchNasdaqScreener(fetchFn: FetchLike, retry: { attempts?: number; baseMs?: number }): Promise<NasdaqList> {
   const json = await withRetry(
     async () => {
       const res = await fetchFn(NASDAQ_LIST_URL, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
