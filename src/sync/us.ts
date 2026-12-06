@@ -60,8 +60,8 @@ export interface NasdaqList {
 
 export const NASDAQ_LIST_URL = "https://api.nasdaq.com/api/screener/etf?download=true";
 /**
- * 대체 출처: 나스닥 트레이더가 매일 공개하는 공식 종목 디렉터리(파이프 구분 텍스트). ETF 열이 Y 인 행이 ETF 다.
- * 위 스크리너 API 는 2026-11 하순부터 행 없이 응답(rows: null)해 자동 갱신이 막혔다. 같은 항목(티커·이름)만 쓰므로 그대로 바꿔 쓸 수 있다.
+ * 주 출처: 나스닥 트레이더가 매일 공개하는 공식 종목 디렉터리(파이프 구분 텍스트). ETF 열이 Y 인 행이 ETF 다.
+ * 위 스크리너 API 는 2026-11 하순부터 행 없이 응답(rows: null)하거나 403 을 주는 날이 있어 자동 갱신이 막혔다(대체 출처). 같은 항목(티커·이름)만 쓴다.
  */
 export const NASDAQ_TRADED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqtraded.txt";
 /** 실제 목록은 5천 행 안팎이다. 이보다 적으면 응답이 잘렸거나 형식이 바뀐 것이다 */
@@ -134,33 +134,41 @@ export function parseNasdaqTraded(text: string, minRows = NASDAQ_MIN_ROWS): Nasd
   return parseNasdaqList({ data: { dataAsOf: asOf, data: { rows } } }, minRows);
 }
 
-/** 스크리너 API 를 먼저 쓰고, 실패하면(막힘·형식 변경·빈 응답) 공식 종목 디렉터리로 받는다. 둘 다 실패하면 처음 오류를 던진다 */
+/**
+ * 공식 종목 디렉터리를 먼저 쓰고, 실패하면(막힘·형식 변경) 스크리너 API 로 받는다. 둘 다 실패하면 처음 오류를 던진다.
+ * 디렉터리가 먼저인 이유: 스크리너는 막히거나 빈 응답을 주는 날이 있는데(2026-11 하순~12월 초), 두 출처의 목록이 같지 않아(디렉터리가 약 330개 더 많다)
+ * 날마다 출처가 바뀌면 해외 티커 수가 흔들려 "종목이 갑자기 줄었다"는 이상 징후 검사에 걸린다. 늘 같은 출처를 쓰면 기준선이 안정된다.
+ */
 export async function fetchNasdaqList(fetchFn: FetchLike = (u, i) => fetch(u, i), retry: { attempts?: number; baseMs?: number } = {}): Promise<NasdaqList> {
   try {
-    return await fetchNasdaqScreener(fetchFn, retry);
+    return await fetchNasdaqTraded(fetchFn, retry);
   } catch (first) {
-    console.warn(`나스닥 스크리너 API 실패(${(first as Error).message}) → 공식 종목 디렉터리로 대체합니다.`);
+    console.warn(`나스닥 종목 디렉터리 실패(${(first as Error).message}) → 스크리너 API 로 대체합니다.`);
     try {
-      const text = await withRetry(
-        async () => {
-          const res = await fetchFn(NASDAQ_TRADED_URL, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
-          if (!res.ok) {
-            await res.body?.cancel().catch(() => {});
-            throw new HttpError(res.status, NASDAQ_TRADED_URL);
-          }
-          return await res.text();
-        },
-        retry.attempts ?? 4,
-        retry.baseMs ?? 800,
-      );
-      return parseNasdaqTraded(text);
+      return await fetchNasdaqScreener(fetchFn, retry);
     } catch {
       throw first;
     }
   }
 }
 
-async function fetchNasdaqScreener(fetchFn: FetchLike, retry: { attempts?: number; baseMs?: number }): Promise<NasdaqList> {
+export async function fetchNasdaqTraded(fetchFn: FetchLike, retry: { attempts?: number; baseMs?: number } = {}): Promise<NasdaqList> {
+  const text = await withRetry(
+    async () => {
+      const res = await fetchFn(NASDAQ_TRADED_URL, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        throw new HttpError(res.status, NASDAQ_TRADED_URL);
+      }
+      return await res.text();
+    },
+    retry.attempts ?? 4,
+    retry.baseMs ?? 800,
+  );
+  return parseNasdaqTraded(text);
+}
+
+export async function fetchNasdaqScreener(fetchFn: FetchLike = (u, i) => fetch(u, i), retry: { attempts?: number; baseMs?: number } = {}): Promise<NasdaqList> {
   const json = await withRetry(
     async () => {
       const res = await fetchFn(NASDAQ_LIST_URL, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
