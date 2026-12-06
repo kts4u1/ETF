@@ -16,6 +16,8 @@ import {
   buildUsRecord,
   exchangeLabel,
   fetchNasdaqList,
+  fetchNasdaqScreener,
+  fetchNasdaqTraded,
   fxLatest,
   fxRateOn,
   hasFundLevelAum,
@@ -97,7 +99,7 @@ describe("parseNasdaqList", () => {
   });
 });
 
-describe("fetchNasdaqList", () => {
+describe("fetchNasdaqScreener", () => {
   /** 서로 다른 4글자 티커 n 개를 가진 나스닥 응답 */
   const payload = (n: number) => ({
     data: { dataAsOf: "10/9/2026", data: { rows: Array.from({ length: n }, (_, i) => ({ symbol: String.fromCharCode(65 + (i % 26), 65 + (Math.floor(i / 26) % 26), 65 + (Math.floor(i / 676) % 26), 65), companyName: `Fund ${i}` })) } },
@@ -106,7 +108,7 @@ describe("fetchNasdaqList", () => {
 
   it("브라우저 UA 로 요청하고 응답을 파싱한다", async () => {
     let init: RequestInit | undefined;
-    const r = await fetchNasdaqList(async (_u, i) => {
+    const r = await fetchNasdaqScreener(async (_u, i) => {
       init = i;
       return Response.json(payload(1200));
     }, retry);
@@ -117,16 +119,16 @@ describe("fetchNasdaqList", () => {
   it("일시적 오류(503)는 재시도하고, 403 은 즉시 HttpError", async () => {
     let n = 0;
     const flaky = async () => (++n < 2 ? new Response("", { status: 503 }) : Response.json(payload(1200)));
-    await expect(fetchNasdaqList(flaky, retry)).resolves.toMatchObject({ total: 1200 });
+    await expect(fetchNasdaqScreener(flaky, retry)).resolves.toMatchObject({ total: 1200 });
     expect(n).toBe(2);
 
     n = 0;
-    await expect(fetchNasdaqList(async (u) => (String(u).includes("api.nasdaq.com") && n++, new Response("", { status: 403 })), retry)).rejects.toMatchObject({ status: 403 });
+    await expect(fetchNasdaqScreener(async (u) => (String(u).includes("api.nasdaq.com") && n++, new Response("", { status: 403 })), retry)).rejects.toMatchObject({ status: 403 });
     expect(n).toBe(1); // 스크리너는 403 에서 재시도하지 않는다(대체 출처도 막히면 처음 오류를 던진다)
   });
 
   it("행이 너무 적은 응답(잘림·형식 변경)은 오류", async () => {
-    await expect(fetchNasdaqList(async () => Response.json(payload(50)), retry)).rejects.toThrow(/형식이 예상과 다릅니다/);
+    await expect(fetchNasdaqScreener(async () => Response.json(payload(50)), retry)).rejects.toThrow(/형식이 예상과 다릅니다/);
   });
 
   /** 4글자 티커 n 개(절반은 ETF=Y)를 가진 종목 디렉터리 텍스트 */
@@ -138,16 +140,27 @@ describe("fetchNasdaqList", () => {
     return lines.join("\n");
   };
 
-  it("스크리너가 빈 응답이면 공식 종목 디렉터리로 대체한다(ETF=Y, 테스트 종목 제외)", async () => {
-    const urls: string[] = [];
-    const r = await fetchNasdaqList(async (u) => {
-      urls.push(String(u));
-      return String(u).includes("api.nasdaq.com") ? Response.json({ data: { dataAsOf: null, data: { rows: null } } }) : new Response(traded(2400));
-    }, retry);
+  it("공식 종목 디렉터리 단독: ETF=Y, 테스트 종목 제외, 기준일", async () => {
+    const r = await fetchNasdaqTraded(async () => new Response(traded(2400)), retry);
     expect(r.rows).toHaveLength(1200);
     expect(r.rows.some((x) => x.symbol === "TEST")).toBe(false);
     expect(r.dataAsOf).toBe("12/1/2026");
-    expect(urls.some((u) => u.includes("nasdaqtrader.com"))).toBe(true);
+  });
+
+  it("fetchNasdaqList: 디렉터리를 먼저 쓰고(스크리너는 부르지 않는다)", async () => {
+    const urls: string[] = [];
+    const r = await fetchNasdaqList(async (u) => {
+      urls.push(String(u));
+      return new Response(traded(2400));
+    }, retry);
+    expect(r.rows).toHaveLength(1200);
+    expect(urls.every((u) => u.includes("nasdaqtrader.com"))).toBe(true);
+  });
+
+  it("fetchNasdaqList: 디렉터리가 막히면 스크리너로 대체, 둘 다 막히면 처음(디렉터리) 오류", async () => {
+    const r = await fetchNasdaqList(async (u) => (String(u).includes("nasdaqtrader.com") ? new Response("", { status: 403 }) : Response.json(payload(1200))), retry);
+    expect(r.rows).toHaveLength(1200);
+    await expect(fetchNasdaqList(async () => new Response("", { status: 403 }), retry)).rejects.toThrow(/nasdaqtrader\.com/);
   });
 
   it("디렉터리 열 이름이 바뀌면 오류", () => {
