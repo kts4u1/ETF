@@ -24,7 +24,7 @@ const BASKET = JSON.stringify([
 ]);
 srv.listen(0, async () => {
   const base = `http://127.0.0.1:${srv.address().port}/`;
-  const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const report = [];
   for (const w of WIDTHS) for (const lang of ["ko", "en"]) for (const theme of ["light", "dark"]) {
     const ctx = await b.newContext({ viewport: { width: w, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: theme });

@@ -6,7 +6,7 @@ const DIST=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true}
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".json":"application/json",".svg":"image/svg+xml"};
 const srv=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split("?")[0]);if(p.endsWith("/"))p+="index.html";const f=path.join(DIST,p);if(!f.startsWith(DIST)||!fs.existsSync(f)){res.statusCode=404;return res.end();}res.setHeader("content-type",types[path.extname(f)]||"application/octet-stream");res.end(fs.readFileSync(f));});
 let fails=0;const ok=(c,m)=>{console.log((c?"PASS ":"FAIL ")+m);if(!c)fails++;};
-srv.listen(0,async()=>{const base=`http://127.0.0.1:${srv.address().port}/`;const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium-1194/chrome-linux/chrome"});
+srv.listen(0,async()=>{const base=`http://127.0.0.1:${srv.address().port}/`;const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
 // ── 폰
 {const ctx=await b.newContext({viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true});const pg=await ctx.newPage();
  const errs=[];pg.on("pageerror",e=>errs.push(String(e)));pg.on("console",m=>{if(m.type()==="error")errs.push(m.text())});
