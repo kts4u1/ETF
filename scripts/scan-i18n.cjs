@@ -22,7 +22,7 @@ const codes = [...new Set([...pick.values(), "069500", "122630", "SPY", "VTI", "
 const srv = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html"; const f = path.join(DIST, p); if (!f.startsWith(DIST) || !fs.existsSync(f)) { res.statusCode = 404; return res.end(); } res.setHeader("content-type", types[path.extname(f)] || "application/octet-stream"); res.end(fs.readFileSync(f)); });
 srv.listen(0, async () => {
   const base = `http://127.0.0.1:${srv.address().port}/`;
-  const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const results = {}; const issues = [];
   const collect = (pg) => pg.evaluate(() => {
     const attrs = [];

@@ -36,7 +36,7 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   return out;
 }
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [w, setW] = useState(640);
   useEffect(() => {

@@ -20,13 +20,13 @@
     "refresh": "bash scripts/refresh-data.sh"
   },
   "dependencies": {
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "@types/react": "18.3.32",
-    "@types/react-dom": "18.3.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "4.7.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
