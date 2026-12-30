@@ -1,5 +1,5 @@
 // 휴대폰 화면 감사. usage: node scripts/mobile-audit.cjs <distDir> <outDir> [shots]  (전역 playwright 필요, 먼저 npm run build)
-// 9개 화면 × 폭 320·360·390·412 × 한국어·영어 × 라이트·다크마다 가로 넘침, 터치 대상 크기, 입력칸 글자 크기, 고정 헤더 높이를 재서 요약한다.
+// 11개 화면 × 폭 320·360·390·412 × 한국어·영어 × 라이트·다크마다 가로 넘침, 터치 대상 크기, 입력칸 글자 크기, 고정 헤더 높이를 재서 요약한다.
 // 가로 넘침이나 16px 미만 입력칸(iOS 가 확대함)이 있으면 종료 코드 1. 터치 대상 목록은 참고용(문장 안 링크는 제외, 목록 속 이름 링크는 24px 이상이면 허용).
 const http = require("http"), fs = require("fs"), path = require("path");
 const { chromium } = require(require("child_process").execSync("npm root -g").toString().trim() + "/playwright");
@@ -14,7 +14,7 @@ const srv = http.createServer((req, res) => {
 });
 const ROUTES = [
   ["home", "#/"], ["explore", "#/explore"], ["etf-kr", "#/etf/069500"], ["etf-us", "#/etf/SPY"],
-  ["compare", "#/compare?codes=069500,SPY"], ["combo", "#/combo"], ["basket", "#/basket"], ["learn", "#/learn"], ["method", "#/method"],
+  ["compare", "#/compare?codes=069500,SPY"], ["combo", "#/combo"], ["basket", "#/basket"], ["calc", "#/calc?codes=069500,SPY,360750"], ["news", "#/news"], ["learn", "#/learn"], ["method", "#/method"],
 ];
 const WIDTHS = [320, 360, 390, 412];
 const BASKET = JSON.stringify([

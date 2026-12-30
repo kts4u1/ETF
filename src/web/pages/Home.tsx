@@ -9,6 +9,7 @@ import { Controls } from "../components/Controls";
 import { EtfCard } from "../components/EtfCard";
 import { useApp } from "../data";
 import { etfHref, href } from "../router";
+import { NewsTeaser } from "./News";
 
 export function Home() {
   const { prefs, rec, counts } = useApp();
@@ -41,6 +42,7 @@ export function Home() {
             <a href={href("/method")}>{tr("자세히", "Details")}</a>
           </p>
         )}
+        <NewsTeaser />
       </section>
 
       <Controls />

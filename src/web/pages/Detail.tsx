@@ -12,7 +12,7 @@ import { BasketButton } from "../components/BasketButton";
 import { HoldingsSection } from "../components/Holdings";
 import { LineChart } from "../components/LineChart";
 import { useApp, useSeries } from "../data";
-import { compareHref, etfHref, href } from "../router";
+import { calcHref, compareHref, etfHref, href } from "../router";
 import { RANGES, sliceSeries, type RangeKey } from "../series-utils";
 
 export function Detail({ code }: { code: string | null }) {
@@ -53,7 +53,7 @@ export function Detail({ code }: { code: string | null }) {
           <p className="sub">{e.code} · {e.issuer ? issuerLabel(e.issuer) : tr("운용사 미상", "Issuer unknown")} · {typeLine(e)}</p>
           {listing && <p className="sub">{listing}</p>}
           <div className="etf-meta"><TagChips etf={e} max={8} /><RiskPips etf={e} /></div>
-          <p className="detail-actions"><BasketButton etf={e} /></p>
+          <p className="detail-actions"><BasketButton etf={e} /> <a className="btn ghost" href={calcHref([e.code])}>{tr("적립 계산", "Calculate")}</a></p>
         </div>
         <div className="price-box">
           {price.sub ? (

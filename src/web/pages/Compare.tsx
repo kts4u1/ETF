@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
-import { typeLine } from "../../core/explain";
 import { tr } from "../../core/i18n";
 import { fmtFee, fmtPercentUnit, fmtRatio, fmtWon } from "../../core/format";
 import { MARKET_LABEL, isOverseas, marketOf } from "../../core/market";
-import { aumFundNote, aumText, fxMethod, fxNote, listingLine, matchRank } from "../../core/market-view";
+import { aumFundNote, aumText, fxMethod, fxNote, listingLine } from "../../core/market-view";
 import { mddOf, volOf } from "../../core/scoring";
 import type { EtfRecord } from "../../core/types";
 import { BasketButton } from "../components/BasketButton";
 import { Disclaimer, FxNote, MarketBadge } from "../components/bits";
+import { EtfSearch } from "../components/EtfSearch";
 import { OverlapPanel } from "../components/Holdings";
 import { LineChart } from "../components/LineChart";
 import { useApp, useSeries } from "../data";
@@ -33,11 +33,10 @@ const rows = (): Row[] => [
 ];
 
 export function Compare({ codes }: { codes: string[] }) {
-  const { byCode, snap } = useApp();
+  const { byCode } = useApp();
   const ROWS = rows();
   const { data: series } = useSeries();
   const [range, setRange] = useState<RangeKey>("3Y");
-  const [q, setQ] = useState("");
   const picked = codes.map((c) => byCode.get(c) ?? byCode.get(c.toUpperCase())).filter((e): e is EtfRecord => !!e).slice(0, MAX);
 
   const idx = useMemo(
@@ -45,17 +44,6 @@ export function Compare({ codes }: { codes: string[] }) {
     [series, picked, range],
   );
 
-  const results = useMemo(() => {
-    if (!q.trim()) return [];
-    // 티커·코드가 정확히 맞는 것을 먼저(예: SPY 를 입력하면 이름에 spy 가 들어간 다른 ETF보다 위에)
-    return snap.etfs
-      .filter((e) => !codes.includes(e.code))
-      .map((e) => ({ e, rank: matchRank(e, q) }))
-      .filter((x) => x.rank > 0)
-      .sort((a, b) => b.rank - a.rank)
-      .slice(0, 8)
-      .map((x) => x.e);
-  }, [q, snap, codes]);
   const hasOverseas = picked.some(isOverseas);
   const hasMixed = hasOverseas && picked.some((p) => !isOverseas(p));
 
@@ -92,18 +80,11 @@ export function Compare({ codes }: { codes: string[] }) {
           {picked.length === 0 && <span className="muted">{tr("아래에서 ETF를 검색해 추가하세요.", "Search below to add ETFs.")}</span>}
         </div>
         {picked.length < MAX && (
-          <div className="add">
-            <input type="search" placeholder={tr("이름·코드·티커로 검색해 추가 (예: 반도체, 069500, SPY)", "Search by name, code or ticker to add (e.g. semiconductor, 069500, SPY)")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("비교할 ETF 검색", "Search ETFs to compare")} />
-            {results.length > 0 && (
-              <ul className="suggest">
-                {results.map((r) => (
-                  <li key={r.code}>
-                    <a href={compareHref([...picked.map((p) => p.code), r.code])} onClick={() => setQ("")}><MarketBadge etf={r} /> {r.name} <span className="muted">{r.code} · {typeLine(r)}</span></a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <EtfSearch
+            exclude={codes}
+            onPick={(e) => { window.location.hash = compareHref([...picked.map((p) => p.code), e.code]); }}
+            label={tr("비교할 ETF 검색", "Search ETFs to compare")}
+          />
         )}
       </section>
 

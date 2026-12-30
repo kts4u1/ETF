@@ -32,7 +32,7 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   const f = rough / pow;
   const step = (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * pow;
   const out: number[] = [];
-  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) out.push(Math.round(v / step) * step);
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) out.push(Math.round(v / step) * step + 0); // + 0: "-0" 눈금을 0 으로
   return out;
 }
 

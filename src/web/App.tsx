@@ -6,19 +6,21 @@ import { BasketProvider, useBasket } from "./basket";
 import { DataProvider, useApp } from "./data";
 import { Combo } from "./pages/Combo";
 import { Basket } from "./pages/Basket";
+import { Calc } from "./pages/Calc";
 import { Compare } from "./pages/Compare";
 import { Detail } from "./pages/Detail";
 import { Explore } from "./pages/Explore";
 import { Home } from "./pages/Home";
 import { Learn } from "./pages/Learn";
 import { Method } from "./pages/Method";
+import { News } from "./pages/News";
 import { LangProvider, LangSwitch, useLang } from "./lang";
 import { href, useRoute } from "./router";
 import { readText, writeText } from "./storage";
 
 const NAV_LABEL = langArray(
-  ["추천", "탐색", "비교", "조합", "장바구니", "배우기", "방법론"],
-  ["Picks", "Explore", "Compare", "Combos", "Basket", "Learn", "Method"],
+  ["추천", "탐색", "비교", "조합", "장바구니", "계산기", "새 소식", "배우기", "방법론"],
+  ["Picks", "Explore", "Compare", "Combos", "Basket", "Calculator", "News", "Learn", "Method"],
 );
 const NAV = [
   { name: "home", path: "/" },
@@ -26,6 +28,8 @@ const NAV = [
   { name: "compare", path: "/compare" },
   { name: "combo", path: "/combo" },
   { name: "basket", path: "/basket" },
+  { name: "calc", path: "/calc" },
+  { name: "news", path: "/news" },
   { name: "learn", path: "/learn" },
   { name: "method", path: "/method" },
 ] as const;
@@ -98,6 +102,9 @@ function Shell() {
     case "compare": page = <Compare codes={(route.query.get("codes") ?? "").split(",").filter(Boolean)} />; break;
     case "combo": page = <Combo />; break;
     case "basket": page = <Basket incoming={codesFromQuery(route.query.get("codes"))} />; break;
+    // 링크의 ETF·비중이 바뀌면 입력을 새로 채우도록 화면을 다시 만든다
+    case "calc": page = <Calc key={route.query.toString()} query={route.query} />; break;
+    case "news": page = <News />; break;
     case "learn": page = <Learn />; break;
     case "method": page = <Method />; break;
     default: page = <Home />;

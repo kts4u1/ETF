@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_PREFS, rankEtfs } from "../core/scoring";
 import { countByMarket, mergeSavedPrefs, type MarketCounts } from "../core/market-view";
+import type { ChangesFile } from "../core/changes";
 import type { HoldingsFile } from "../core/overlap";
 import type { EtfRecord, Preferences, Recommendation, Scored, SeriesFile, Snapshot, UsIndexFile } from "../core/types";
 import { tr } from "../core/i18n";
@@ -177,6 +178,8 @@ function useLazy<T>(url: string | null): { data: T | null; error: boolean } {
 const cache = new Map<string, unknown>();
 
 export const useSeries = () => useLazy<SeriesFile>("./data/series.json");
+/** 새 소식 기록. 파일이 없는 예전 배포에서는 error 가 된다 */
+export const useChanges = () => useLazy<ChangesFile>("./data/changes.json");
 export const useBacktest = () => useLazy<BacktestSummary>("./data/backtest.json");
 /** 구성종목(겹침 분석). 약 1MB 라 겹침 화면에서만 지연 로딩한다. */
 export const useHoldings = () => useLazy<HoldingsFile>("./data/holdings.json");

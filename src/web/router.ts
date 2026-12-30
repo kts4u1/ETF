@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type RouteName = "home" | "explore" | "etf" | "compare" | "combo" | "basket" | "learn" | "method";
+export type RouteName = "home" | "explore" | "etf" | "compare" | "combo" | "basket" | "calc" | "news" | "learn" | "method";
 
 export interface Route {
   name: RouteName;
@@ -21,6 +21,8 @@ export function parseHash(hash: string): Route {
     case "compare":
     case "combo":
     case "basket":
+    case "calc":
+    case "news":
     case "learn":
     case "method":
       return { name: head, param: null, query };
@@ -47,3 +49,5 @@ export function useRoute(): Route {
 export const href = (path: string) => `#${path}`;
 export const etfHref = (code: string) => href(`/etf/${code}`);
 export const compareHref = (codes: string[]) => href(`/compare?codes=${codes.join(",")}`);
+/** 계산기 링크. weights 는 % 정수(없으면 똑같이 나눈다) */
+export const calcHref = (codes: string[], weights?: number[]) => href(`/calc?codes=${codes.join(",")}${weights ? `&w=${weights.map((w) => Math.round(w)).join(",")}` : ""}`);
