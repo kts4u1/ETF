@@ -48,7 +48,7 @@ srv.listen(0, async () => {
   }
   // 2) 나머지 화면(기본 설정)
   const { ctx, pg } = await open(null, 1280);
-  const routes = ["#/explore", "#/learn", "#/method", "#/combo", "#/compare?codes=069500,SPY,VTI,QQQ", "#/compare", ...codes.map((c) => `#/etf/${c}`)];
+  const routes = ["#/explore", "#/learn", "#/method", "#/combo", "#/calc?codes=069500,SPY,360750&w=50,30,20", "#/calc?codes=0289C0", "#/news", "#/compare?codes=069500,SPY,VTI,QQQ", "#/compare", ...codes.map((c) => `#/etf/${c}`)];
   for (const r of routes) { await pg.evaluate((x) => { location.hash = x; }, r); await pg.waitForTimeout(700); results[r] = await collect(pg); }
   // 탐색: 검색·더보기·정렬
   await pg.evaluate(() => { location.hash = "#/explore"; }); await pg.waitForTimeout(500);

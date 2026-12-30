@@ -17,7 +17,9 @@
 | **상세** | "이 ETF는 무엇인가요?" 해설, 운용사 설명, 핵심 지표, 가격 차트, **구성종목 상위 10·집중도·구성이 비슷한 ETF**, 구조적 주의사항, 같은 지수 ETF 비교표 |
 | **비교** | 최대 4개 ETF를 시작=100으로 맞춘 차트 + 지표 비교 + **구성종목 겹침 행렬**·공통 종목 |
 | **조합** | 추천 후보에서 서로 다르게 움직이고 구성종목이 겹치지 않는 **2~3개 조합과 비중** 제안. 분산 효과·겹침·과거 낙폭과, 현재 선택에 해당하는 **검증 수치**를 함께 표시 |
-| **장바구니** | 고른 ETF를 따로 모아 보고(국내·해외 한 목록), 증권사 앱 관심종목 등록·매매 전 확인에 씁니다. 모든 화면의 ‘＋ 장바구니’ 버튼으로 담고, 메모·정렬·비교, **코드 복사 / 목록 복사 / CSV / 링크**로 내보내고, 증권사 목록·이 앱의 글을 **붙여넣어 가져옵니다**(미리보기로 확인 후 담기). 이 기기·브라우저에만 저장되며 서버로 보내지 않습니다 |
+| **장바구니** | 고른 ETF를 따로 모아 보고(국내·해외 한 목록), 증권사 앱 관심종목 등록·매매 전 확인에 씁니다. 모든 화면의 ‘＋ 장바구니’ 버튼으로 담고, **담은 뒤 등락률**·메모·정렬·비교, **코드 복사 / 목록 복사 / CSV / 링크**로 내보내고, 증권사 목록·이 앱의 글을 **붙여넣어 가져옵니다**(미리보기로 확인 후 담기). 이 기기·브라우저에만 저장되며 서버로 보내지 않습니다 |
+| **계산기** | 고른 ETF(최대 8개, 비중 지정)를 **매달 조금씩** 또는 **한 번에** 샀다면 지금 얼마가 됐을지를 실제 과거 가격으로 계산합니다. 넣은 돈·평가금액 차트, 연 환산 수익률, 원금보다 가장 많이 줄었던 때, 반대 방식과의 비교, 시작 시점을 달리했을 때의 1년 성과 범위. 상세·조합·장바구니에서 바로 이어집니다 |
+| **새 소식** | **새로 상장한 ETF, 총보수가 바뀐 ETF, 목록에서 사라진 ETF**를 데이터 갱신 때마다 자동으로 모읍니다. 장바구니에 담은 ETF에 생긴 소식은 따로 알려 줍니다 |
 | **배우기 / 방법론** | ETF 고르는 6단계, 용어 사전, 점수 계산법·검증 결과·한계 |
 
 핵심 설계 포인트
@@ -66,7 +68,7 @@ npm run backtest   # 수집된 시세로 워크포워드 백테스트 → docs/B
 
 | 도구 | 하는 일 |
 |---|---|
-| `npm run refresh` (`scripts/refresh-data.sh`) | 제공처 접속 점검(`scripts/probe-sources.ts`: 막혀 있으면 몇 분 안에 이유와 함께 종료) → sync(일시 오류는 최대 3번 재시도) → 테스트 → 빌드 → **커밋 여부 판정**(`scripts/data-changed.ts`, 기준은 `src/sync/refresh-decision.ts`). 마지막 줄에 `REFRESH_RESULT=changed / unchanged / suspicious / blocked / sync-failed / check-failed` |
+| `npm run refresh` (`scripts/refresh-data.sh`) | 제공처 접속 점검(`scripts/probe-sources.ts`: 막혀 있으면 몇 분 안에 이유와 함께 종료) → sync(일시 오류는 최대 3번 재시도) → 테스트 → 빌드 → **커밋 여부 판정**(`scripts/data-changed.ts`, 기준은 `src/sync/refresh-decision.ts`). 마지막 줄에 `REFRESH_RESULT=changed / unchanged / suspicious / blocked / sync-failed / check-failed`. `changed` 이면 직전 데이터와 비교한 새 소식을 `public/data/changes.json` 에 덧붙입니다(규칙을 바꿨을 때 처음부터 다시 만들기: `npx tsx scripts/rebuild-changes.ts`) |
 | `.github/workflows/refresh-data.yml` | 평일 22:23 UTC(한국 시간 다음 날 07:23)에 위를 실행하고 `changed` 일 때만 기본 브랜치에 `chore(data): 자동 갱신` 커밋. **기본 브랜치에 병합돼 있고 Actions 가 켜져 있어야** 동작합니다. 기본 브랜치가 아닌 곳에서 수동 실행하면 수집·검증만 하고 커밋하지 않습니다. 접속이 막혀 있거나 이상 징후가 있으면 작업이 실패로 표시될 뿐 아무것도 커밋하지 않습니다(GitHub 기본 실패 메일) |
 | `npm run artifact` | 빌드를 claude.ai 아티팩트로 게시할 단일 페이지(`.artifact/`)로 만들고 게시용 파일 목록(JSON)을 출력 |
 
@@ -114,7 +116,7 @@ src/
 │  ├─ backtest.ts       종목 점수 워크포워드 백테스트
 │  └─ backtest-combos.ts 조합 제안 워크포워드 검증
 └─ web/      React SPA (Vite)
-public/data/ snapshot.json(지표), series.json(주간 종가), holdings.json(구성종목), backtest.json(검증 요약)
+public/data/ snapshot.json(지표), series.json(주간 종가), holdings.json(구성종목), backtest.json(검증 요약), us-index.json(미수집 해외 ETF 이름 색인), changes.json(새 소식 기록)
 data/        delisted.csv(상장폐지 ETF 목록)·delisted.meta.json(목록을 만든 KRX 기준일). 만드는 법은 data/README.md
 scripts/     개발용 도구(분류 점검 audit-taxonomy.ts·audit-taxonomy-us.ts, 추천 미리보기 preview.ts, 영어 화면의 한글 잔존 점검 scan-i18n.cjs, 휴대폰 화면 점검 mobile-audit.cjs·mobile-e2e.cjs — 모두 전역 playwright 필요)
 ```

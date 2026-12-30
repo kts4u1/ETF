@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BASKET_MAX, NOTE_MAX, basketHash, parseCodeText, resolveCodes, type BasketItem } from "../../core/basket";
 import { toCodeList, toCsv, toSummaryText, type BasketRow } from "../../core/basket-export";
+import { changesForItems } from "../../core/changes";
 import { typeLine } from "../../core/explain";
-import { fmtAsOf, fmtFee, fmtRatio, priceParts } from "../../core/format";
+import { fmtAsOf, fmtDate, fmtFee, fmtRatio, priceParts } from "../../core/format";
 import { fmtNum, numLocale, tr } from "../../core/i18n";
 import { isOverseas } from "../../core/market";
 import { aumFundNote, aumText, fxNote } from "../../core/market-view";
 import { mddOf } from "../../core/scoring";
+import { returnSince } from "../../core/simulate";
 import type { EtfRecord } from "../../core/types";
 import { localToday, useBasket } from "../basket";
 import { copyText, saveFile } from "../clipboard";
 import { Delta, Disclaimer, FxNote, MarketBadge } from "../components/bits";
-import { useApp } from "../data";
-import { compareHref, etfHref, href } from "../router";
+import { useApp, useChanges, useSeries } from "../data";
+import { calcHref, compareHref, etfHref, href } from "../router";
+import { fullValues } from "../series-utils";
+import { CALC_MAX } from "./Calc";
+import { KIND_LABEL } from "./News";
 
 type SortKey = "added" | "name" | "y1" | "cagr3y" | "mdd" | "fee" | "aum";
 
@@ -158,6 +163,22 @@ export function Basket({ incoming }: { incoming: string[] }) {
   const krN = present.filter((r) => !isOverseas(r.etf!)).length;
   const usN = present.length - krN;
   const missing = rows.length - present.length;
+  // 계산기로 넘길 ETF: 고른 것이 있으면 그것만, 없으면 앞에서부터
+  const calcCodes = (selValid.length ? selValid : present.map((r) => r.etf!.code)).slice(0, CALC_MAX);
+
+  const { data: series } = useSeries();
+  /** 담은 날(또는 바로 앞 주간 종가) 이후의 등락률. 담은 지 얼마 안 됐거나 가격 기록이 없으면 없다 */
+  const since = useMemo(() => {
+    const m = new Map<string, { from: string; ret: number }>();
+    if (!series) return m;
+    for (const { item, etf } of rows) {
+      const r = etf && item.addedAt ? returnSince(series.grid, fullValues(series, etf.code), item.addedAt.replace(/-/g, "")) : null;
+      if (r) m.set(item.code, r);
+    }
+    return m;
+  }, [series, rows]);
+  const { data: changes } = useChanges();
+  const news = useMemo(() => (changes ? changesForItems(changes, bk.items) : []), [changes, bk.items]);
 
   // 링크(#/basket?codes=…)로 받은 목록: 자동으로 담지 않고 확인을 받는다
   const incKey = incoming.join(",");
@@ -301,6 +322,7 @@ export function Basket({ incoming }: { incoming: string[] }) {
                 }
               }}>{tr("CSV 받기", "Download CSV")}</button>
               {!embedded && <button type="button" className="btn ghost" onClick={() => copy(tr("링크", "link"), shareUrl())} title={tr("다른 기기에서 열면 이 목록을 담을 수 있어요(메모는 제외)", "Open on another device to add this list (notes not included)")}>{tr("링크 복사", "Copy link")}</button>}
+              {calcCodes.length > 0 && <a className="btn ghost" href={calcHref(calcCodes)} title={tr(`과거에 샀다면 얼마가 됐을지(최대 ${CALC_MAX}개)`, `What buying these in the past would be worth now (up to ${CALC_MAX})`)}>{selValid.length ? tr(`선택한 ${calcCodes.length}개 계산`, `Calculate ${calcCodes.length} selected`) : tr("계산기로", "Calculator")}</a>}
               {selValid.length >= 2 && <a className="btn" href={compareHref(selValid)}>{tr(`선택한 ${selValid.length}개 비교`, `Compare ${selValid.length} selected`)}</a>}
               {!confirmClear ? (
                 <button type="button" className="btn ghost danger" data-focus="clear" onClick={() => { setConfirmClear(true); setFocus({ kind: "cancel" }); }}>{tr("모두 비우기", "Clear all")}</button>
@@ -337,6 +359,14 @@ export function Basket({ incoming }: { incoming: string[] }) {
             )}
           </section>
 
+          {news.length > 0 && (
+            <p className="card notice">
+              <b>{tr("담은 ETF에 소식이 있어요.", "There is news about ETFs in your basket.")}</b>{" "}
+              {news.slice(0, 3).map((e) => `${e.n} (${KIND_LABEL[e.t]})`).join(", ")}{news.length > 3 ? tr(` 외 ${news.length - 3}건`, ` and ${news.length - 3} more`) : ""}{" "}
+              <a href={href("/news")}>{tr("새 소식 보기", "See the news")}</a>
+            </p>
+          )}
+
           <div className="table-wrap">
             <table className="table basket-table">
               <thead>
@@ -349,7 +379,7 @@ export function Basket({ incoming }: { incoming: string[] }) {
                   <th className="num">{tr("최대낙폭", "Max drawdown")}</th>
                   <th className="num">{tr("총보수", "Fee")}</th>
                   <th className="num">{tr("순자산", "Net assets")}</th>
-                  <th>{tr("담은 날", "Date added")}</th>
+                  <th className="num">{tr("담은 뒤", "Since added")}</th>
                   <th>{tr("메모", "Note")}</th>
                   <th aria-label={tr("빼기", "Remove")} />
                 </tr>
@@ -376,7 +406,9 @@ export function Basket({ incoming }: { incoming: string[] }) {
                       ) : (
                         <td colSpan={6} className="muted c-miss">{tr("현재 데이터에 없음 — 상장폐지되었거나 수집 기준 밖일 수 있어요. 증권사 앱에서 직접 확인하세요.", "Not in the current data — it may be delisted or outside the collection criteria. Check in your brokerage app.")}</td>
                       )}
-                      <td className="muted nowrap c-added" data-label={tr("담은 날", "Date added")}>{item.addedAt || "-"}</td>
+                      <td className="num c-added" data-label={tr("담은 뒤", "Since added")} title={since.get(item.code) ? tr(`${fmtDate(since.get(item.code)!.from)} 종가부터 지금까지(분배금 포함)`, `From the ${fmtDate(since.get(item.code)!.from)} close until now (distributions included)`) : undefined}>
+                        {etf && <Delta v={since.get(item.code)?.ret ?? null} />} <small className="muted nowrap">{item.addedAt || "-"}</small>
+                      </td>
                       <td className="c-note"><NoteCell item={item} /></td>
                       <td className="c-rm"><button type="button" className="icon-btn" data-rm={item.code} onClick={() => removeRow(item.code)} aria-label={tr(`${item.name} 장바구니에서 빼기`, `Remove ${item.name} from basket`)} title={tr("빼기", "Remove")}>✕</button></td>
                     </tr>
@@ -387,6 +419,7 @@ export function Basket({ incoming }: { incoming: string[] }) {
           </div>
           {present.some((r) => r.etf!.aumScope === "fund") && <p className="hint">{aumFundNote()}</p>}
           {hasOverseas && <FxNote>{fxNote()} {tr("— 해외(미국) ETF의 가격 아래 작은 글씨, 수익률·순자산은 이 환산값입니다. 증권사 앱에서는 달러로 거래됩니다.", "— the small figure under a US ETF's price, plus returns and net assets, use this converted value. Your brokerage app trades it in dollars.")}</FxNote>}
+          <p className="hint">{tr("‘담은 뒤’는 담은 날이나 바로 앞의 주간 종가부터 지금까지의 변화로(분배금 포함), 실제 매수가와는 다릅니다. 담은 지 일주일쯤 지나야 나타납니다.", "“Since added” is the change from the weekly close on or just before the day you added it (distributions included), not from your actual purchase price. It appears about a week after adding.")}</p>
           <p className="hint">{tr("가격은 데이터 기준일의 종가이며 실시간 시세가 아닙니다. 주문 전에 증권사 앱에서 현재가를 확인하세요.", "Prices are closing prices as of the data date, not real-time quotes. Check the current price in your brokerage app before you order.")}</p>
           <p className="hint">{tr(`지금 담은 ${fmtNum(rows.length)}개 · 최대 ${BASKET_MAX}개. 브라우저의 사이트 데이터를 지우면 목록도 사라지니, 중요한 목록은 ‘목록 복사’${embedded ? "" : "나 ‘링크 복사’"}로 따로 보관하세요.`, `${fmtNum(rows.length)} in basket · max ${BASKET_MAX}. Clearing the browser's site data also clears this list, so keep an important list elsewhere with “Copy list”${embedded ? "" : " or “Copy link”"}.`)}</p>
         </>

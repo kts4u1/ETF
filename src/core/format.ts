@@ -132,6 +132,17 @@ export const fmtWonShort = (won: number | null): string => {
   return `${Math.round(won).toLocaleString("ko-KR")}원`;
 };
 
+/** 투자 금액처럼 만 원 단위까지 보여야 하는 돈: 12,345만원 → "1억 2,345만원", 영어는 "₩123,450,000" */
+export const fmtMoney = (won: number): string => {
+  const sign = won < 0 ? "-" : "";
+  const abs = Math.abs(won);
+  if (isEn()) return `${sign}₩${fmtNum(Math.round(abs / 1e4) * 1e4)}`;
+  const man = Math.round(abs / 1e4);
+  if (man < 10_000) return `${sign}${man.toLocaleString("ko-KR")}만원`;
+  const rest = man % 10_000;
+  return `${sign}${Math.floor(man / 10_000).toLocaleString("ko-KR")}억${rest ? ` ${rest.toLocaleString("ko-KR")}만` : ""}원`;
+};
+
 /**
  * ETF 가격 표기. 국내는 "9,800원", 해외(미국)는 달러 가격을 크게, 원화 환산값을 보조로 둔다
  * ("$543.20" + "≈ 76만원"). 현지 가격이 없는 해외 레코드는 원화 가격만 보여준다.
